@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>המשולשים</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;height:100vh;overflow:hidden;direction:rtl}
+.screen{display:none;width:100%;height:100vh;flex-direction:column;align-items:center;justify-content:center}
+.screen.active{display:flex}
+
+/* ── Start ── */
+#start-screen{background:#dff0ea}
+.title{font-size:60px;font-weight:bold;color:#1a1a2e;margin-bottom:10px}
+.subtitle{font-size:19px;color:#4a6a5a;margin-bottom:50px}
+.btn-row{display:flex;gap:14px}
+.btn{padding:11px 26px;font-size:17px;border:none;border-radius:8px;cursor:pointer;font-family:Arial,sans-serif}
+.btn-primary{background:#1f6feb;color:#fff;font-weight:bold}
+.btn-secondary{background:#d4e8df;color:#333}
+.btn:hover{filter:brightness(0.9)}
+
+/* ── Setup ── */
+#setup-screen{background:#e8f0ff;padding:30px 20px;overflow-y:auto}
+.setup-title{font-size:36px;font-weight:bold;margin-bottom:22px;color:#1a1a2e}
+.setup-card{background:#fff;border-radius:12px;padding:18px 24px;margin-bottom:16px;width:520px;max-width:92vw;box-shadow:0 1px 6px rgba(0,0,0,.08)}
+.setup-card h3{font-size:16px;margin-bottom:12px;color:#333}
+.radio-row{display:flex;gap:22px;flex-wrap:wrap}
+.radio-row label{display:flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
+.name-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.name-row label{font-size:14px;min-width:58px}
+.name-row input{font-size:14px;padding:6px 10px;border:1px solid #ccc;border-radius:6px;width:180px;font-family:Arial,sans-serif;direction:rtl}
+
+/* ── Game ── */
+#game-screen{justify-content:flex-start;background:#f4f6fa}
+#top-bar{width:100%;background:#1a1a2e;padding:7px 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.top-btn{padding:6px 14px;font-size:13px;border:none;border-radius:6px;cursor:pointer;background:#e2e8f0;font-family:Arial,sans-serif}
+.top-btn:hover{background:#cbd5e0}
+#players-bar{width:100%;display:flex;padding:7px 14px;gap:18px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;min-height:38px}
+.player-label{font-size:17px;font-weight:bold}
+#info-bar{width:100%;padding:5px 14px;background:#f7f9fc;border-bottom:1px solid #e2e8f0;font-size:12.5px;color:#555;min-height:26px}
+#canvas-wrap{flex:1;width:100%;overflow:hidden;position:relative}
+#gc{display:block;cursor:crosshair}
+
+/* ── Modal ── */
+.modal-bg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:center;justify-content:center}
+.modal-bg.active{display:flex}
+.modal-box{background:#fff;border-radius:14px;padding:32px 36px;max-width:460px;width:92%;direction:rtl;text-align:right;max-height:80vh;overflow-y:auto}
+.modal-box h2{font-size:22px;margin-bottom:14px}
+.modal-box pre{font-size:14px;line-height:1.75;white-space:pre-wrap;font-family:Arial,sans-serif}
+.modal-close{margin-top:20px;padding:9px 22px;font-size:14px;background:#1f6feb;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Arial,sans-serif}
+</style>
+</head>
+<body>
+
+<!-- ══════ START SCREEN ══════ -->
+<div id="start-screen" class="screen active">
+  <div class="title">המשולשים</div>
+  <div class="subtitle">משחק נקודות • קווים • משולשים</div>
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="showSetup()">התחל לשחק</button>
+    <button class="btn btn-secondary" onclick="showHelp()">❓ הוראות</button>
+  </div>
+</div>
+
+<!-- ══════ SETUP SCREEN ══════ -->
+<div id="setup-screen" class="screen">
+  <div class="setup-title">הגדרות משחק</div>
+
+  <div class="setup-card">
+    <h3>סוג ניצחון:</h3>
+    <div class="radio-row">
+      <label><input type="radio" name="scoring" value="count" checked> לפי מספר משולשים</label>
+      <label><input type="radio" name="scoring" value="area"> לפי שטח כולל</label>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h3>כמה שחקנים?</h3>
+    <div class="radio-row" id="player-radios">
+      <label><input type="radio" name="nplayers" value="1"> 1 (נגד מחשב)</label>
+      <label><input type="radio" name="nplayers" value="2" checked> 2</label>
+      <label><input type="radio" name="nplayers" value="3"> 3</label>
+      <label><input type="radio" name="nplayers" value="4"> 4</label>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h3>שמות שחקנים:</h3>
+    <div id="name-inputs"></div>
+  </div>
+
+  <div class="btn-row" style="margin-top:8px">
+    <button class="btn btn-secondary" onclick="showScreen('start-screen')">⬅ חזרה</button>
+    <button class="btn btn-secondary" onclick="showHelp()">❓</button>
+    <button class="btn btn-primary" onclick="startGame()">התחל משחק</button>
+  </div>
+</div>
+
+<!-- ══════ GAME SCREEN ══════ -->
+<div id="game-screen" class="screen">
+  <div id="top-bar">
+    <button class="top-btn" onclick="goSetup()">משחק חדש</button>
+    <button class="top-btn" onclick="skipTurn()">העבר תור ▶</button>
+    <button class="top-btn" onclick="checkMoves()">בדוק מהלכים</button>
+    <button class="top-btn" onclick="showHelp()" style="margin-right:auto">❓</button>
+  </div>
+  <div id="players-bar"></div>
+  <div id="info-bar"></div>
+  <div id="canvas-wrap"><canvas id="gc"></canvas></div>
+</div>
+
+<!-- ══════ MODAL ══════ -->
+<div class="modal-bg" id="modal">
+  <div class="modal-box">
+    <h2 id="modal-title"></h2>
+    <pre id="modal-body"></pre>
+    <button class="modal-close" onclick="closeModal()">אישור</button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  GEOMETRY HELPERS
+// ═══════════════════════════════════════════
+
+function orient(a,b,c){
+  return (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+}
+function onSeg(a,b,p){
+  if(Math.abs(orient(a,b,p))>1e-9)return false;
+  return(Math.min(a[0],b[0])-1e-9<=p[0]&&p[0]<=Math.max(a[0],b[0])+1e-9&&
+         Math.min(a[1],b[1])-1e-9<=p[1]&&p[1]<=Math.max(a[1],b[1])+1e-9);
+}
+function properX(a,b,c,d){
+  const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+  return(o1*o2<0)&&(o3*o4<0);
+}
+function touchX(a,b,c,d){
+  const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
+  if((o1*o2<0)&&(o3*o4<0))return true;
+  if(Math.abs(o1)<1e-9&&onSeg(a,b,c))return true;
+  if(Math.abs(o2)<1e-9&&onSeg(a,b,d))return true;
+  if(Math.abs(o3)<1e-9&&onSeg(c,d,a))return true;
+  if(Math.abs(o4)<1e-9&&onSeg(c,d,b))return true;
+  return false;
+}
+function lineXpt(a,b,c,d){
+  const[x1,y1]=a,[x2,y2]=b,[x3,y3]=c,[x4,y4]=d;
+  const dn=(x1-x2)*(y3-y4)-(y1-y2)*(x3-x4);
+  if(Math.abs(dn)<1e-12)return null;
+  const px=((x1*y2-y1*x2)*(x3-x4)-(x1-x2)*(x3*y4-y3*x4))/dn;
+  const py=((x1*y2-y1*x2)*(y3-y4)-(y1-y2)*(x3*y4-y3*x4))/dn;
+  return[px,py];
+}
+function triArea(a,b,c){return Math.abs(orient(a,b,c))/2;}
+function inTriStrict(p,a,b,c){
+  const o1=orient(a,b,p),o2=orient(b,c,p),o3=orient(c,a,p);
+  if(Math.abs(o1)<=1e-9||Math.abs(o2)<=1e-9||Math.abs(o3)<=1e-9)return false;
+  return!((o1<0||o2<0||o3<0)&&(o1>0||o2>0||o3>0));
+}
+function inTriOrOn(p,a,b,c){
+  const o1=orient(a,b,p),o2=orient(b,c,p),o3=orient(c,a,p);
+  return!((o1<-1e-9||o2<-1e-9||o3<-1e-9)&&(o1>1e-9||o2>1e-9||o3>1e-9));
+}
+
+// Edge/triangle key helpers
+function ek(i,j){return i<j?`${i},${j}`:`${j},${i}`;}
+function ep(k){const[a,b]=k.split(',');return[+a,+b];}
+function tk(i,j,k){const t=[i,j,k].sort((a,b)=>a-b);return t.join(',');}
+function tp(k){return k.split(',').map(Number);}
+
+// ═══════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════
+
+const PC=["#1f6feb","#2ea043","#8b5cf6","#f59e0b"]; // player line colors
+const PF=["#bfe3ff","#c9f7d4","#e3d3ff","#ffe7b8"]; // player fill colors
+const CN=["כחול","ירוק","סגול","כתום"];
+
+// ═══════════════════════════════════════════
+//  GAME STATE
+// ═══════════════════════════════════════════
+
+let G=null;
+
+function newGame(cfg){
+  return{
+    sm:cfg.sm, players:cfg.players, ai:cfg.ai,
+    np:cfg.players.length,
+    pts:[],
+    edges:new Set(), eo:{},       // edge keys → owner index
+    to:{},                         // triangle keys → owner index
+    turn:0, ml:0, dice:0,
+    cross:false, sel:null,
+    sc:new Array(cfg.players.length).fill(0),
+    sa:new Array(cfg.players.length).fill(0),
+    over:false, busy:false,
+    W:0, H:0, PAD:55, R:7
+  };
+}
+
+// ═══════════════════════════════════════════
+//  GAME LOGIC
+// ═══════════════════════════════════════════
+
+function legalDirect(g,i,j,es){
+  if(!es)es=g.edges;
+  if(i===j)return false;
+  if(es.has(ek(i,j)))return false;
+  const a=g.pts[i],b=g.pts[j];
+  for(const k of es){
+    const[u,v]=ep(k);
+    if(u===i||u===j||v===i||v===j)continue;
+    if(touchX(a,b,g.pts[u],g.pts[v]))return false;
+  }
+  return true;
+}
+
+function findCrossing(g,i,j){
+  const a=g.pts[i],b=g.pts[j];
+  let found=null;
+  for(const k of g.edges){
+    const[u,v]=ep(k);
+    if(u===i||u===j||v===i||v===j)continue;
+    if(properX(a,b,g.pts[u],g.pts[v])){
+      const p=lineXpt(a,b,g.pts[u],g.pts[v]);
+      if(!p)continue;
+      if(found)return[null,null]; // more than one crossing → illegal
+      found=[k,[u,v],p];
+    }
+  }
+  if(found)return[found[1],found[2]];
+  return[null,null];
+}
+
+function planarAfterSplit(g,i,j,cr,p,ni){
+  const[u,v]=cr;
+  const te=new Set(g.edges);
+  te.delete(ek(u,v));
+  te.add(ek(u,ni));te.add(ek(ni,v));
+  te.add(ek(i,ni));te.add(ek(ni,j));
+  const ps=[...g.pts,p];
+  const el=[...te];
+  for(let x=0;x<el.length;x++){
+    const[a1,b1]=ep(el[x]);
+    const A=ps[a1],B=ps[b1];
+    for(let y=x+1;y<el.length;y++){
+      const[a2,b2]=ep(el[y]);
+      if(a1===a2||a1===b2||b1===a2||b1===b2)continue;
+      if(touchX(A,B,ps[a2],ps[b2]))return false;
+    }
+  }
+  return true;
+}
+
+function addEdge(g,i,j,own){
+  const e=ek(i,j);g.edges.add(e);g.eo[e]=own;
+}
+function removeEdge(g,i,j){
+  const e=ek(i,j);g.edges.delete(e);delete g.eo[e];
+}
+
+function tryConnect(g,i,j,own){
+  if(legalDirect(g,i,j)){addEdge(g,i,j,own);return true;}
+  if(g.cross)return false;
+  const[cr,p]=findCrossing(g,i,j);
+  if(!cr)return false;
+  for(const[px,py]of g.pts){
+    if((p[0]-px)**2+(p[1]-py)**2<100)return false;
+  }
+  const ni=g.pts.length;
+  if(!planarAfterSplit(g,i,j,cr,p,ni))return false;
+  g.pts.push(p);
+  const[u,v]=cr;
+  const oo=g.eo[ek(u,v)]??own;
+  removeEdge(g,u,v);
+  addEdge(g,u,ni,oo);addEdge(g,ni,v,oo);
+  addEdge(g,i,ni,own);addEdge(g,ni,j,own);
+  g.cross=true;
+  return true;
+}
+
+// ─── Triangle detection ───
+
+function edgeOnBound(g,u,v,i,j,k){
+  const pu=g.pts[u],pv=g.pts[v];
+  for(const[a,b]of[[i,j],[j,k],[k,i]]){
+    const A=g.pts[a],B=g.pts[b];
+    if(Math.abs(orient(A,B,pu))<=1e-9&&Math.abs(orient(A,B,pv))<=1e-9)
+      if(onSeg(A,B,pu)&&onSeg(A,B,pv))return true;
+  }
+  return false;
+}
+
+function isFace(g,i,j,k,es){
+  const a=g.pts[i],b=g.pts[j],c=g.pts[k];
+  if(triArea(a,b,c)<1e-6)return false;
+  for(let p=0;p<g.pts.length;p++){
+    if(p===i||p===j||p===k)continue;
+    if(inTriStrict(g.pts[p],a,b,c))return false;
+  }
+  const te=new Set([ek(i,j),ek(i,k),ek(j,k)]);
+  for(const ekey of es){
+    if(te.has(ekey))continue;
+    const[u,v]=ep(ekey);
+    if(edgeOnBound(g,u,v,i,j,k))continue;
+    if(inTriOrOn(g.pts[u],a,b,c)&&inTriOrOn(g.pts[v],a,b,c))return false;
+  }
+  return true;
+}
+
+function listTris(g,es){
+  if(!es)es=g.edges;
+  const n=g.pts.length,out=new Set();
+  for(let i=0;i<n;i++){
+    for(let j=i+1;j<n;j++){
+      if(!es.has(ek(i,j)))continue;
+      for(let k=j+1;k<n;k++){
+        if(!es.has(ek(i,k)))continue;
+        if(!es.has(ek(j,k)))continue;
+        if(isFace(g,i,j,k,es))out.add(tk(i,j,k));
+      }
+    }
+  }
+  return out;
+}
+
+function recompute(g){
+  const old=new Set(Object.keys(g.to));
+  const cur=listTris(g);
+  for(const t of old){
+    if(!cur.has(t)){
+      const ow=g.to[t],[i,j,k]=tp(t);
+      g.sc[ow]--;g.sa[ow]-=triArea(g.pts[i],g.pts[j],g.pts[k]);
+      delete g.to[t];
+    }
+  }
+  for(const t of cur){
+    if(!old.has(t)){
+      g.to[t]=g.turn;const[i,j,k]=tp(t);
+      g.sc[g.turn]++;g.sa[g.turn]+=triArea(g.pts[i],g.pts[j],g.pts[k]);
+    }
+  }
+}
+
+function anyMoves(g){
+  const n=g.pts.length;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)if(legalDirect(g,i,j))return true;
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    if(g.edges.has(ek(i,j)))continue;
+    const[cr,p]=findCrossing(g,i,j);
+    if(cr&&planarAfterSplit(g,i,j,cr,p,n))return true;
+  }
+  return false;
+}
+
+// ═══════════════════════════════════════════
+//  AI (medium)
+// ═══════════════════════════════════════════
+
+function aiMoves(g){
+  const n=g.pts.length,out=[];
+  for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){
+    if(g.edges.has(ek(i,j)))continue;
+    if(legalDirect(g,i,j)){out.push([i,j,'d']);}
+    else if(!g.cross){
+      const[cr,p]=findCrossing(g,i,j);
+      if(cr&&planarAfterSplit(g,i,j,cr,p,n))out.push([i,j,'c']);
+    }
+  }
+  return out;
+}
+
+function scoreMove(g,i,j){
+  // shallow copy for simulation
+  const s={
+    pts:[...g.pts],edges:new Set(g.edges),eo:{...g.eo},
+    to:{...g.to},turn:g.turn,cross:g.cross,sm:g.sm,
+    R:g.R,PAD:g.PAD,W:g.W,H:g.H
+  };
+  if(legalDirect(s,i,j)){addEdge(s,i,j,s.turn);}
+  else{
+    const[cr,p]=findCrossing(s,i,j);
+    if(!cr)return-1e9;
+    const ni=s.pts.length;
+    if(!planarAfterSplit(s,i,j,cr,p,ni))return-1e9;
+    s.pts.push(p);
+    const[u,v]=cr,oo=s.eo[ek(u,v)]??s.turn;
+    removeEdge(s,u,v);
+    addEdge(s,u,ni,oo);addEdge(s,ni,v,oo);
+    addEdge(s,i,ni,s.turn);addEdge(s,ni,j,s.turn);
+  }
+  const after=listTris(s);
+  const oldCount=Object.keys(g.to).length;
+  const gainN=after.size-oldCount;
+  let gainA=0;
+  for(const t of after){const[a,b,c]=tp(t);gainA+=triArea(s.pts[a],s.pts[b],s.pts[c]);}
+  for(const t of Object.keys(g.to)){const[a,b,c]=tp(t);gainA-=triArea(g.pts[a],g.pts[b],g.pts[c]);}
+  return g.sm==='count'?gainN*1000+Math.random():gainA*10+Math.random();
+}
+
+function aiStep(){
+  if(!G||!G.ai[G.turn]||G.over){if(G)G.busy=false;return;}
+  if(G.ml<=0){G.busy=false;endTurn();return;}
+  let moves=aiMoves(G);
+  if(!moves.length){G.busy=false;finishGame();return;}
+  if(moves.length>30)moves=moves.sort(()=>Math.random()-.5).slice(0,30);
+  let best=null,bs=-1e18;
+  for(const[i,j]of moves){const s=scoreMove(G,i,j);if(s>bs){bs=s;best=[i,j];}}
+  if(best){
+    const[i,j]=best;
+    if(tryConnect(G,i,j,G.turn)){
+      G.ml--;recompute(G);render();updateUI();
+      if(G.ml===0){G.busy=false;setTimeout(endTurn,300);return;}
+    }
+  }
+  setTimeout(aiStep,220);
+}
+
+// ═══════════════════════════════════════════
+//  CANVAS / RENDER
+// ═══════════════════════════════════════════
+
+let canvas,ctx;
+
+function initCanvas(){
+  canvas=document.getElementById('gc');
+  ctx=canvas.getContext('2d');
+  const wrap=document.getElementById('canvas-wrap');
+  canvas.width=wrap.clientWidth||window.innerWidth;
+  canvas.height=wrap.clientHeight||(window.innerHeight-140);
+  if(G){G.W=canvas.width;G.H=canvas.height;}
+  canvas.removeEventListener('click',onClick);
+  canvas.addEventListener('click',onClick);
+}
+
+function render(){
+  if(!ctx||!G)return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#f9f9f1';ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  // filled triangles
+  for(const[tkey,own]of Object.entries(G.to)){
+    const[i,j,k]=tp(tkey);
+    const a=G.pts[i],b=G.pts[j],c=G.pts[k];
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.lineTo(c[0],c[1]);
+    ctx.closePath();ctx.fillStyle=PF[own%4];ctx.fill();
+  }
+
+  // edges
+  for(const ekey of G.edges){
+    const[i,j]=ep(ekey);
+    const a=G.pts[i],b=G.pts[j],own=G.eo[ekey]??0;
+    ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);
+    ctx.strokeStyle=PC[own%4];ctx.lineWidth=2;ctx.stroke();
+  }
+
+  // points
+  for(let i=0;i<G.pts.length;i++){
+    const[x,y]=G.pts[i];
+    ctx.beginPath();ctx.arc(x,y,G.R,0,Math.PI*2);
+    ctx.fillStyle=G.sel===i?'#e53e3e':'#1a1a2e';ctx.fill();
+    ctx.fillStyle='#777';ctx.font='10px Arial';ctx.textAlign='center';
+    ctx.fillText(String(i+1),x,y-11);
+  }
+}
+
+// ═══════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showSetup(){buildNames();showScreen('setup-screen');}
+
+function buildNames(){
+  const n=+document.querySelector('input[name="nplayers"]:checked').value;
+  const cont=document.getElementById('name-inputs');
+  cont.innerHTML='';
+  const defs=n===1?['שחקן 1','מחשב']:Array.from({length:n},(_,i)=>`שחקן ${i+1}`);
+  const editable=n===1?[true,false]:Array(n).fill(true);
+  for(let i=0;i<defs.length;i++){
+    const row=document.createElement('div');row.className='name-row';
+    row.innerHTML=`<label>שם ${i+1}:</label>`;
+    const inp=document.createElement('input');
+    inp.type='text';inp.value=defs[i];
+    if(!editable[i])inp.disabled=true;
+    row.appendChild(inp);cont.appendChild(row);
+  }
+}
+
+document.querySelectorAll('input[name="nplayers"]').forEach(r=>r.addEventListener('change',buildNames));
+
+function startGame(){
+  const sm=document.querySelector('input[name="scoring"]:checked').value;
+  const n=+document.querySelector('input[name="nplayers"]:checked').value;
+  const inputs=document.querySelectorAll('#name-inputs input');
+  let players=[],ai=[];
+  if(n===1){
+    players=[inputs[0].value.trim()||'שחקן 1','מחשב'];ai=[false,true];
+  }else{
+    for(let i=0;i<n;i++){players.push(inputs[i].value.trim()||`שחקן ${i+1}`);ai.push(false);}
+  }
+  G=newGame({sm,players,ai});
+  showScreen('game-screen');
+  requestAnimationFrame(()=>{
+    initCanvas();
+    G.W=canvas.width;G.H=canvas.height;
+    genPoints();buildPlayersBar();startTurn(0);render();
+  });
+}
+
+function genPoints(){
+  const pts=[],{PAD,W,H}=G;let tries=0;
+  while(pts.length<20&&tries<60000){
+    tries++;
+    const x=PAD+Math.random()*(W-2*PAD);
+    const y=PAD+Math.random()*(H-2*PAD);
+    let ok=true;
+    for(const[px,py]of pts)if((x-px)**2+(y-py)**2<28*28){ok=false;break;}
+    if(ok)pts.push([x,y]);
+  }
+  G.pts=pts;
+}
+
+function buildPlayersBar(){
+  const bar=document.getElementById('players-bar');bar.innerHTML='';
+  for(let i=0;i<G.np;i++){
+    const lbl=document.createElement('span');
+    lbl.className='player-label';lbl.id=`pl${i}`;
+    lbl.style.color=PC[i%4];bar.appendChild(lbl);
+  }
+}
+
+function updateUI(){
+  for(let i=0;i<G.np;i++){
+    const lbl=document.getElementById(`pl${i}`);if(!lbl)continue;
+    const prefix=i===G.turn?'▶ ':'    ';
+    const val=G.sm==='count'?G.sc[i]:G.sa[i].toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    lbl.textContent=`${prefix}${G.players[i]}: ${val}`;
+  }
+  const name=G.players[G.turn];
+  const aiTag=G.ai[G.turn]?' (מחשב)':'';
+  const sl=G.sm==='count'?'משולשים':'שטח';
+  const cl=G.cross?'כן':'לא';
+  document.getElementById('info-bar').textContent=
+    `תור: ${name}${aiTag} (${CN[G.turn%4]}) | קובייה: ${G.dice} | מהלכים שנותרו: ${G.ml} | חציה נוצלה: ${cl} | ניקוד לפי: ${sl}`;
+}
+
+// ═══════════════════════════════════════════
+//  TURN FLOW
+// ═══════════════════════════════════════════
+
+function startTurn(idx){
+  G.turn=idx;G.sel=null;G.cross=false;
+  G.dice=Math.floor(Math.random()*6)+1;G.ml=G.dice;
+  updateUI();render();
+  if(G.ai[G.turn]){G.busy=true;setTimeout(aiStep,300);}
+}
+
+function endTurn(){
+  if(!anyMoves(G)){finishGame();return;}
+  G.sel=null;G.ml=0;G.busy=false;
+  startTurn((G.turn+1)%G.np);
+}
+
+function skipTurn(){if(!G||G.busy||G.over)return;endTurn();}
+function goSetup(){if(G&&G.busy)return;showSetup();}
+function checkMoves(){
+  if(!G||G.busy)return;
+  showModal('בדיקת מהלכים',anyMoves(G)?'כן — יש מהלכים אפשריים.':'לא — אין יותר מהלכים אפשריים.');
+}
+
+// ═══════════════════════════════════════════
+//  CLICK
+// ═══════════════════════════════════════════
+
+function onClick(ev){
+  if(!G||G.busy||G.ai[G.turn]||G.ml<=0||G.over)return;
+  const rect=canvas.getBoundingClientRect();
+  const x=ev.clientX-rect.left,y=ev.clientY-rect.top;
+  const idx=nearPoint(x,y);
+  if(idx===null)return;
+  if(G.sel===null){G.sel=idx;render();return;}
+  const a=G.sel,b=idx;G.sel=null;
+  if(a===b){render();return;}
+  if(!tryConnect(G,a,b,G.turn)){render();return;}
+  G.ml--;recompute(G);render();updateUI();
+  if(G.ml===0)setTimeout(endTurn,100);
+}
+
+function nearPoint(x,y){
+  let best=null,bd=(G.R+14)**2;
+  for(let i=0;i<G.pts.length;i++){
+    const[px,py]=G.pts[i],d2=(x-px)**2+(y-py)**2;
+    if(d2<=bd){bd=d2;best=i;}
+  }
+  return best;
+}
+
+// ═══════════════════════════════════════════
+//  FINISH
+// ═══════════════════════════════════════════
+
+function finishGame(){
+  G.over=true;G.busy=false;
+  const vals=G.sm==='count'?G.sc.map(Number):G.sa.map(Number);
+  const label=G.sm==='count'?'מספר משולשים':'שטח כולל';
+  const mx=Math.max(...vals);
+  const winners=G.players.filter((_,i)=>Math.abs(vals[i]-mx)<1e-9);
+  let msg=`ניקוד לפי: ${label}\n\n`;
+  for(let i=0;i<G.np;i++){
+    const v=G.sm==='count'?G.sc[i]:G.sa[i].toFixed(0).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+    msg+=`${G.players[i]}: ${v}\n`;
+  }
+  const title=winners.length===1?`🏆 המנצח: ${winners[0]}!`:`🤝 תיקו: ${winners.join(', ')}`;
+  showModal(title,msg.trim());
+}
+
+// ═══════════════════════════════════════════
+//  MODAL / HELP
+// ═══════════════════════════════════════════
+
+function showModal(title,body){
+  document.getElementById('modal-title').textContent=title;
+  document.getElementById('modal-body').textContent=body;
+  document.getElementById('modal').classList.add('active');
+}
+function closeModal(){document.getElementById('modal').classList.remove('active');}
+
+function showHelp(){
+  showModal('❓ הוראות המשחק',
+`• בתחילת המשחק מגרילים 20 נקודות על הלוח.
+• כל שחקן בתורו מקבל קובייה (נזרק אוטומטית) — מספר המהלכים בתור.
+• בכל מהלך לוחצים על 2 נקודות כדי ליצור קו.
+
+חציה (אופציה מיוחדת):
+  מותר לחצות קו קיים פעם אחת בכל תור.
+  אם הקו החדש חוצה בדיוק קו אחד — נוצרת נקודת חיתוך
+  חדשה, הקו הישן מתפצל לשניים, והחדש גם.
+  אם חוצים 2 קווים ומעלה — המהלך לא חוקי.
+
+• כל משולש "פאה" חדש שנוצר שייך לשחקן שיצר אותו.
+• ניצחון: לפי מספר משולשים או שטח כולל (נבחר בהתחלה).
+• "העבר תור" — מעביר מיד לשחקן הבא.
+• "בדוק מהלכים" — האם נשארו קווים חוקיים.`);
+}
+
+// init
+buildNames();
+
+window.addEventListener('resize',()=>{
+  if(G&&document.getElementById('game-screen').classList.contains('active')){
+    initCanvas();G.W=canvas.width;G.H=canvas.height;render();
+  }
+});
+</script>
+</body>
+</html>
